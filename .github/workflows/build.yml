@@ -1,0 +1,466 @@
+name: Build PingCore APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Generate Android Project
+        run: |
+          mkdir -p app/src/main/java/com/example/pingcore
+          mkdir -p app/src/main/res/drawable
+          mkdir -p app/src/main/res/layout
+
+          cat << 'EOF' > settings.gradle.kts
+          pluginManagement {
+              repositories {
+                  google()
+                  mavenCentral()
+                  gradlePluginPortal()
+              }
+          }
+          dependencyResolutionManagement {
+              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+              repositories {
+                  google()
+                  mavenCentral()
+              }
+          }
+          rootProject.name = "PingCore"
+          include(":app")
+          EOF
+
+          cat << 'EOF' > build.gradle.kts
+          plugins {
+              id("com.android.application") version "8.5.2" apply false
+              id("org.jetbrains.kotlin.android") version "1.9.24" apply false
+          }
+          EOF
+
+          cat << 'EOF' > gradle.properties
+          org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+          android.useAndroidX=true
+          kotlin.code.style=official
+          android.nonTransitiveRClass=true
+          EOF
+
+          cat << 'EOF' > app/build.gradle.kts
+          plugins {
+              id("com.android.application")
+              id("org.jetbrains.kotlin.android")
+          }
+          android {
+              namespace = "com.example.pingcore"
+              compileSdk = 34
+              defaultConfig {
+                  applicationId = "com.example.pingcore"
+                  minSdk = 24
+                  targetSdk = 34
+                  versionCode = 1
+                  versionName = "1.0"
+              }
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+              kotlinOptions {
+                  jvmTarget = "17"
+              }
+          }
+          dependencies {
+              implementation("androidx.core:core-ktx:1.13.1")
+              implementation("androidx.appcompat:appcompat:1.7.0")
+              implementation("com.google.android.material:material:1.12.0")
+          }
+          EOF
+
+          cat << 'EOF' > app/src/main/AndroidManifest.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <application
+                  android:allowBackup="true"
+                  android:label="PING CORE"
+                  android:supportsRtl="true"
+                  android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
+                  <activity
+                      android:name=".MainActivity"
+                      android:exported="true">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_glass_input.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#161D2F" />
+              <stroke android:width="1.5dp" android:color="#2A3655" />
+              <corners android:radius="16dp" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_pill_button.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#1F2940" />
+              <stroke android:width="1.5dp" android:color="#3B4D75" />
+              <corners android:radius="30dp" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/layout/activity_main.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+              android:layout_width="match_parent"
+              android:layout_height="match_parent"
+              android:orientation="vertical"
+              android:background="#0A0E17"
+              android:padding="20dp">
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:gravity="center_vertical"
+                  android:layout_marginTop="8dp"
+                  android:layout_marginBottom="20dp">
+                  <TextView
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:text="PING CORE"
+                      android:textColor="#F0F4F8"
+                      android:textSize="20sp"
+                      android:textStyle="bold"
+                      android:letterSpacing="0.1" />
+                  <TextView
+                      android:id="@+id/btnHistory"
+                      android:layout_width="wrap_content"
+                      android:layout_height="wrap_content"
+                      android:text="히스토리"
+                      android:textColor="#94A3B8"
+                      android:textSize="14sp"
+                      android:paddingHorizontal="14dp"
+                      android:paddingVertical="8dp"
+                      android:background="@drawable/bg_glass_input" />
+              </LinearLayout>
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="54dp"
+                  android:background="@drawable/bg_glass_input"
+                  android:gravity="center_vertical"
+                  android:paddingHorizontal="16dp">
+                  <EditText
+                      android:id="@+id/etIp"
+                      android:layout_width="0dp"
+                      android:layout_height="match_parent"
+                      android:layout_weight="1"
+                      android:background="@null"
+                      android:hint="IP 또는 도메인 입력 (예: 8.8.8.8)"
+                      android:text="8.8.8.8"
+                      android:textColor="#FFFFFF"
+                      android:textColorHint="#64748B"
+                      android:textSize="16sp"
+                      android:singleLine="true" />
+                  <TextView
+                      android:id="@+id/btnClear"
+                      android:layout_width="32dp"
+                      android:layout_height="32dp"
+                      android:gravity="center"
+                      android:text="✕"
+                      android:textColor="#64748B"
+                      android:textSize="16sp" />
+              </LinearLayout>
+              <FrameLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1">
+                  <LinearLayout
+                      android:id="@+id/neonRing"
+                      android:layout_width="240dp"
+                      android:layout_height="240dp"
+                      android:layout_gravity="center"
+                      android:gravity="center"
+                      android:orientation="vertical">
+                      <TextView
+                          android:id="@+id/tvBadge"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="● 대기 중"
+                          android:textColor="#94A3B8"
+                          android:textSize="15sp"
+                          android:textStyle="bold" />
+                      <TextView
+                          android:id="@+id/tvRtt"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:layout_marginVertical="8dp"
+                          android:text="-- ms"
+                          android:textColor="#FFFFFF"
+                          android:textSize="40sp"
+                          android:textStyle="bold" />
+                      <TextView
+                          android:id="@+id/tvTargetIp"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="8.8.8.8"
+                          android:textColor="#64748B"
+                          android:textSize="14sp" />
+                  </LinearLayout>
+              </FrameLayout>
+              <TextView
+                  android:id="@+id/tvLog"
+                  android:layout_width="match_parent"
+                  android:layout_height="wrap_content"
+                  android:gravity="center"
+                  android:layout_marginBottom="16dp"
+                  android:text="IP를 입력하고 아래 버튼을 눌러 시작하세요."
+                  android:textColor="#64748B"
+                  android:textSize="13sp" />
+              <TextView
+                  android:id="@+id/btnToggle"
+                  android:layout_width="match_parent"
+                  android:layout_height="56dp"
+                  android:gravity="center"
+                  android:text="▶  테스트 시작"
+                  android:textColor="#FFFFFF"
+                  android:textSize="16sp"
+                  android:textStyle="bold"
+                  android:background="@drawable/bg_pill_button"
+                  android:layout_marginBottom="12dp" />
+          </LinearLayout>
+          EOF
+
+          cat << 'EOF' > app/src/main/java/com/example/pingcore/MainActivity.kt
+          package com.example.pingcore
+
+          import android.app.AlertDialog
+          import android.content.Context
+          import android.graphics.Color
+          import android.graphics.drawable.GradientDrawable
+          import android.os.Bundle
+          import android.os.Handler
+          import android.os.Looper
+          import android.widget.EditText
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import androidx.appcompat.app.AppCompatActivity
+          import java.io.BufferedReader
+          import java.io.InputStreamReader
+          import java.net.InetAddress
+          import java.net.InetSocketAddress
+          import java.net.Socket
+          import kotlin.concurrent.thread
+
+          class MainActivity : AppCompatActivity() {
+              private lateinit var etIp: EditText
+              private lateinit var btnClear: TextView
+              private lateinit var btnHistory: TextView
+              private lateinit var neonRing: LinearLayout
+              private lateinit var tvBadge: TextView
+              private lateinit var tvRtt: TextView
+              private lateinit var tvTargetIp: TextView
+              private lateinit var tvLog: TextView
+              private lateinit var btnToggle: TextView
+
+              private val handler = Handler(Looper.getMainLooper())
+              private var isRunning = false
+              private val prefsName = "PingCorePrefs"
+              private val historyKey = "history_ips"
+
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  setContentView(R.layout.activity_main)
+
+                  etIp = findViewById(R.id.etIp)
+                  btnClear = findViewById(R.id.btnClear)
+                  btnHistory = findViewById(R.id.btnHistory)
+                  neonRing = findViewById(R.id.neonRing)
+                  tvBadge = findViewById(R.id.tvBadge)
+                  tvRtt = findViewById(R.id.tvRtt)
+                  tvTargetIp = findViewById(R.id.tvTargetIp)
+                  tvLog = findViewById(R.id.tvLog)
+                  btnToggle = findViewById(R.id.btnToggle)
+
+                  updateRingStyle("#111827", "#334155")
+
+                  btnClear.setOnClickListener { etIp.setText("") }
+                  btnToggle.setOnClickListener { togglePing() }
+                  neonRing.setOnClickListener { togglePing() }
+                  btnHistory.setOnClickListener { showHistoryDialog() }
+              }
+
+              private fun togglePing() {
+                  val ip = etIp.text.toString().trim()
+                  if (ip.isEmpty()) {
+                      tvLog.text = "IP 주소를 입력해 주세요."
+                      return
+                  }
+                  if (isRunning) {
+                      stopPing()
+                  } else {
+                      isRunning = true
+                      tvTargetIp.text = ip
+                      btnToggle.text = "■  테스트 중지"
+                      updateButtonStyle("#2D1622", "#FF3B5C")
+                      saveHistory(ip)
+                      startPingLoop(ip)
+                  }
+              }
+
+              private fun stopPing() {
+                  isRunning = false
+                  btnToggle.text = "▶  테스트 시작"
+                  updateButtonStyle("#1F2940", "#3B4D75")
+                  updateRingStyle("#111827", "#334155")
+                  tvBadge.text = "● 정지됨"
+                  tvBadge.setTextColor(Color.parseColor("#94A3B8"))
+                  tvRtt.text = "-- ms"
+                  tvLog.text = "테스트가 중지되었습니다."
+                  tvLog.setTextColor(Color.parseColor("#64748B"))
+              }
+
+              private fun startPingLoop(ip: String) {
+                  thread {
+                      while (isRunning) {
+                          val result = performHybridPing(ip)
+                          handler.post {
+                              if (!isRunning) return@post
+                              if (result != null) {
+                                  updateRingStyle("#09221B", "#00E676")
+                                  tvBadge.text = "● 정상"
+                                  tvBadge.setTextColor(Color.parseColor("#00E676"))
+                                  tvRtt.text = "${result.first} ms"
+                                  tvLog.text = "응답 성공 (${result.second}) - $ip"
+                                  tvLog.setTextColor(Color.parseColor("#00E676"))
+                              } else {
+                                  updateRingStyle("#2A0E17", "#FF3B5C")
+                                  tvBadge.text = "● 불량"
+                                  tvBadge.setTextColor(Color.parseColor("#FF3B5C"))
+                                  tvRtt.text = "FAIL"
+                                  tvLog.text = "응답 없음 (Timeout) - $ip"
+                                  tvLog.setTextColor(Color.parseColor("#FF3B5C"))
+                              }
+                          }
+                          try { Thread.sleep(1000) } catch (_: InterruptedException) { break }
+                      }
+                  }
+              }
+
+              private fun performHybridPing(ip: String): Pair<Long, String>? {
+                  try {
+                      val start = System.currentTimeMillis()
+                      val process = ProcessBuilder("/system/bin/ping", "-c", "1", "-W", "2", ip)
+                          .redirectErrorStream(true).start()
+                      val reader = BufferedReader(InputStreamReader(process.inputStream))
+                      var parsedMs: Long? = null
+                      reader.forEachLine { line ->
+                          if (line.contains("time=")) {
+                              val raw = line.substringAfter("time=").substringBefore(" ").trim()
+                              parsedMs = raw.toDoubleOrNull()?.toLong()
+                          }
+                      }
+                      if (process.waitFor() == 0) {
+                          val elapsed = parsedMs ?: (System.currentTimeMillis() - start)
+                          return Pair(elapsed.coerceAtLeast(1L), "ICMP")
+                      }
+                  } catch (_: Exception) { }
+
+                  try {
+                      val start = System.currentTimeMillis()
+                      if (InetAddress.getByName(ip).isReachable(1500)) {
+                          return Pair((System.currentTimeMillis() - start).coerceAtLeast(1L), "Reachable")
+                      }
+                  } catch (_: Exception) { }
+
+                  for (port in listOf(53, 80, 443)) {
+                      try {
+                          val start = System.currentTimeMillis()
+                          Socket().use { socket ->
+                              socket.connect(InetSocketAddress(ip, port), 1000)
+                              return Pair((System.currentTimeMillis() - start).coerceAtLeast(1L), "TCP:$port")
+                          }
+                      } catch (_: Exception) { }
+                  }
+                  return null
+              }
+
+              private fun updateRingStyle(fillHex: String, strokeHex: String) {
+                  val drawable = GradientDrawable().apply {
+                      shape = GradientDrawable.OVAL
+                      setColor(Color.parseColor(fillHex))
+                      setStroke(8, Color.parseColor(strokeHex))
+                  }
+                  neonRing.background = drawable
+              }
+
+              private fun updateButtonStyle(fillHex: String, strokeHex: String) {
+                  val drawable = GradientDrawable().apply {
+                      shape = GradientDrawable.RECTANGLE
+                      cornerRadius = 80f
+                      setColor(Color.parseColor(fillHex))
+                      setStroke(3, Color.parseColor(strokeHex))
+                  }
+                  btnToggle.background = drawable
+              }
+
+              private fun saveHistory(ip: String) {
+                  val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                  val current = prefs.getStringSet(historyKey, mutableSetOf())?.toMutableSet() ?: mutableSetOf()
+                  current.add(ip)
+                  prefs.edit().putStringSet(historyKey, current).apply()
+              }
+
+              private fun showHistoryDialog() {
+                  val prefs = getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+                  val list = prefs.getStringSet(historyKey, setOf())?.toList()?.sorted() ?: emptyList()
+                  if (list.isEmpty()) {
+                      AlertDialog.Builder(this).setTitle("히스토리")
+                          .setMessage("저장된 IP 내역이 없습니다.")
+                          .setPositiveButton("닫기", null).show()
+                      return
+                  }
+                  AlertDialog.Builder(this).setTitle("최근 테스트 IP")
+                      .setItems(list.toTypedArray()) { _, which ->
+                          etIp.setText(list[which])
+                          tvTargetIp.text = list[which]
+                      }
+                      .setNeutralButton("전체 삭제") { _, _ -> prefs.edit().remove(historyKey).apply() }
+                      .setPositiveButton("닫기", null).show()
+              }
+
+              override fun onDestroy() {
+                  super.onDestroy()
+                  isRunning = false
+              }
+          }
+          EOF
+
+      - name: Build Debug APK
+        run: gradle assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PingCore-APK
+          path: app/build/outputs/apk/debug/app-debug.apk

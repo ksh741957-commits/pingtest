@@ -1,4 +1,4 @@
-name: Build PingCore APK
+name: Build MOS PING APK
 
 on:
   push:
@@ -21,11 +21,58 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Generate Android Project
+      - name: Install Pillow for App Icon
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil fonts-dejavu-core
+
+      - name: Generate MOS PING Project & Black-Gold Icon
         run: |
           mkdir -p app/src/main/java/com/example/pingcore
           mkdir -p app/src/main/res/drawable
           mkdir -p app/src/main/res/layout
+          mkdir -p app/src/main/res/mipmap-xxxhdpi
+
+          cat << 'EOF' > make_icon.py
+          from PIL import Image, ImageDraw, ImageFont
+
+          size = 512
+          img = Image.new("RGBA", (size, size), (8, 9, 12, 255))
+          draw = ImageDraw.Draw(img)
+
+          gold = (212, 175, 55, 255)
+          gold_bright = (245, 208, 97, 255)
+          gold_dim = (122, 98, 40, 255)
+
+          # 외곽 금색 이중 테두리 (갤럭시 아이콘 마스킹 고려 여백 확보)
+          draw.rounded_rectangle([36, 36, size-36, size-36], radius=84, outline=gold_bright, width=12)
+          draw.rounded_rectangle([58, 58, size-58, size-58], radius=68, outline=gold_dim, width=4)
+
+          # 상단 레이더 아크 포인트
+          draw.arc([166, 86, 346, 176], start=210, end=330, fill=gold_bright, width=6)
+          draw.arc([196, 108, 316, 168], start=210, end=330, fill=gold, width=5)
+          draw.ellipse([248, 134, 264, 150], fill=(0, 230, 118, 255))
+
+          font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+          font_mos = ImageFont.truetype(font_path, 112)
+          font_ping = ImageFont.truetype(font_path, 80)
+
+          # 중앙 MOS / PING 금색 로고
+          mos_box = draw.textbbox((0, 0), "MOS", font=font_mos)
+          mos_w = mos_box[2] - mos_box[0]
+          draw.text(((size - mos_w) / 2, 182), "MOS", fill=gold_bright, font=font_mos)
+
+          # 구분선
+          draw.line([(120, 318), (size - 120, 318)], fill=gold_dim, width=4)
+
+          ping_box = draw.textbbox((0, 0), "PING", font=font_ping)
+          ping_w = ping_box[2] - ping_box[0]
+          draw.text(((size - ping_w) / 2, 338), "PING", fill=gold, font=font_ping)
+
+          img.save("app/src/main/res/mipmap-xxxhdpi/ic_launcher.png")
+          img.save("app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png")
+          EOF
+          python3 make_icon.py
 
           cat << 'EOF' > settings.gradle.kts
           pluginManagement {
@@ -42,7 +89,7 @@ jobs:
                   mavenCentral()
               }
           }
-          rootProject.name = "PingCore"
+          rootProject.name = "MosPing"
           include(":app")
           EOF
 
@@ -72,8 +119,8 @@ jobs:
                   applicationId = "com.example.pingcore"
                   minSdk = 24
                   targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
+                  versionCode = 2
+                  versionName = "2.0"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -97,12 +144,15 @@ jobs:
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
               <application
                   android:allowBackup="true"
-                  android:label="PING CORE"
+                  android:icon="@mipmap/ic_launcher"
+                  android:roundIcon="@mipmap/ic_launcher_round"
+                  android:label="MOS PING"
                   android:supportsRtl="true"
                   android:theme="@style/Theme.AppCompat.DayNight.NoActionBar">
                   <activity
                       android:name=".MainActivity"
-                      android:exported="true">
+                      android:exported="true"
+                      android:windowSoftInputMode="adjustPan">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
@@ -112,21 +162,48 @@ jobs:
           </manifest>
           EOF
 
-          cat << 'EOF' > app/src/main/res/drawable/bg_glass_input.xml
+          cat << 'EOF' > app/src/main/res/drawable/bg_gold_logo.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android">
-              <solid android:color="#161D2F" />
-              <stroke android:width="1.5dp" android:color="#2A3655" />
-              <corners android:radius="16dp" />
+              <solid android:color="#08090C" />
+              <stroke android:width="1.5dp" android:color="#D4AF37" />
+              <corners android:radius="10dp" />
           </shape>
           EOF
 
-          cat << 'EOF' > app/src/main/res/drawable/bg_pill_button.xml
+          cat << 'EOF' > app/src/main/res/drawable/bg_gold_input.xml
           <?xml version="1.0" encoding="utf-8"?>
           <shape xmlns:android="http://schemas.android.com/apk/res/android">
-              <solid android:color="#1F2940" />
-              <stroke android:width="1.5dp" android:color="#3B4D75" />
-              <corners android:radius="30dp" />
+              <solid android:color="#0F1117" />
+              <stroke android:width="1.2dp" android:color="#7A6228" />
+              <corners android:radius="14dp" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_gold_card.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#0D0F14" />
+              <stroke android:width="1dp" android:color="#3D3219" />
+              <corners android:radius="12dp" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_gold_outer_ring.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android"
+              android:shape="oval">
+              <solid android:color="#08090C" />
+              <stroke android:width="2dp" android:color="#D4AF37" />
+          </shape>
+          EOF
+
+          cat << 'EOF' > app/src/main/res/drawable/bg_gold_button.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#17140C" />
+              <stroke android:width="1.5dp" android:color="#D4AF37" />
+              <corners android:radius="28dp" />
           </shape>
           EOF
 
@@ -136,40 +213,70 @@ jobs:
               android:layout_width="match_parent"
               android:layout_height="match_parent"
               android:orientation="vertical"
-              android:background="#0A0E17"
-              android:padding="20dp">
+              android:background="#050608"
+              android:padding="18dp">
+
+              <!-- 상단 블랙 & 골드 MOS PING 로고 헤더 -->
               <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
                   android:gravity="center_vertical"
-                  android:layout_marginTop="8dp"
-                  android:layout_marginBottom="20dp">
-                  <TextView
-                      android:layout_width="0dp"
+                  android:layout_marginTop="4dp"
+                  android:layout_marginBottom="16dp">
+
+                  <LinearLayout
+                      android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
-                      android:layout_weight="1"
-                      android:text="PING CORE"
-                      android:textColor="#F0F4F8"
-                      android:textSize="20sp"
-                      android:textStyle="bold"
-                      android:letterSpacing="0.1" />
+                      android:background="@drawable/bg_gold_logo"
+                      android:paddingHorizontal="12dp"
+                      android:paddingVertical="6dp"
+                      android:gravity="center_vertical">
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="MOS"
+                          android:textColor="#F5D061"
+                          android:textSize="16sp"
+                          android:textStyle="bold"
+                          android:letterSpacing="0.08" />
+
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text=" PING"
+                          android:textColor="#D4AF37"
+                          android:textSize="16sp"
+                          android:letterSpacing="0.1" />
+                  </LinearLayout>
+
+                  <View
+                      android:layout_width="0dp"
+                      android:layout_height="1dp"
+                      android:layout_weight="1" />
+
                   <TextView
                       android:id="@+id/btnHistory"
                       android:layout_width="wrap_content"
                       android:layout_height="wrap_content"
                       android:text="히스토리"
-                      android:textColor="#94A3B8"
-                      android:textSize="14sp"
+                      android:textColor="#E5C158"
+                      android:textSize="13sp"
+                      android:textStyle="bold"
                       android:paddingHorizontal="14dp"
                       android:paddingVertical="8dp"
-                      android:background="@drawable/bg_glass_input" />
+                      android:background="@drawable/bg_gold_input" />
               </LinearLayout>
+
+              <!-- IP 입력 바 -->
               <LinearLayout
                   android:layout_width="match_parent"
-                  android:layout_height="54dp"
-                  android:background="@drawable/bg_glass_input"
+                  android:layout_height="50dp"
+                  android:background="@drawable/bg_gold_input"
                   android:gravity="center_vertical"
-                  android:paddingHorizontal="16dp">
+                  android:paddingHorizontal="14dp"
+                  android:layout_marginBottom="16dp">
+
                   <EditText
                       android:id="@+id/etIp"
                       android:layout_width="0dp"
@@ -179,90 +286,236 @@ jobs:
                       android:hint="IP 또는 도메인 입력 (예: 8.8.8.8)"
                       android:text="8.8.8.8"
                       android:textColor="#FFFFFF"
-                      android:textColorHint="#64748B"
-                      android:textSize="16sp"
+                      android:textColorHint="#6B7280"
+                      android:textSize="15sp"
                       android:singleLine="true" />
+
                   <TextView
                       android:id="@+id/btnClear"
                       android:layout_width="32dp"
                       android:layout_height="32dp"
                       android:gravity="center"
                       android:text="✕"
-                      android:textColor="#64748B"
-                      android:textSize="16sp" />
+                      android:textColor="#D4AF37"
+                      android:textSize="15sp" />
               </LinearLayout>
+
+              <!-- 중앙 유니크 이중 베젤 코어 -->
               <FrameLayout
                   android:layout_width="match_parent"
-                  android:layout_height="0dp"
-                  android:layout_weight="1">
-                  <LinearLayout
-                      android:id="@+id/neonRing"
-                      android:layout_width="240dp"
-                      android:layout_height="240dp"
+                  android:layout_height="204dp"
+                  android:layout_marginBottom="14dp">
+
+                  <!-- 외부 금색 베젤 링 -->
+                  <FrameLayout
+                      android:layout_width="196dp"
+                      android:layout_height="196dp"
                       android:layout_gravity="center"
-                      android:gravity="center"
-                      android:orientation="vertical">
-                      <TextView
-                          android:id="@+id/tvBadge"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:text="● 대기 중"
-                          android:textColor="#94A3B8"
-                          android:textSize="15sp"
-                          android:textStyle="bold" />
-                      <TextView
-                          android:id="@+id/tvRtt"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:layout_marginVertical="8dp"
-                          android:text="-- ms"
-                          android:textColor="#FFFFFF"
-                          android:textSize="40sp"
-                          android:textStyle="bold" />
-                      <TextView
-                          android:id="@+id/tvTargetIp"
-                          android:layout_width="wrap_content"
-                          android:layout_height="wrap_content"
-                          android:text="8.8.8.8"
-                          android:textColor="#64748B"
-                          android:textSize="14sp" />
-                  </LinearLayout>
+                      android:background="@drawable/bg_gold_outer_ring"
+                      android:padding="10dp">
+
+                      <!-- 내부 상태 발광 링 -->
+                      <LinearLayout
+                          android:id="@+id/neonRing"
+                          android:layout_width="match_parent"
+                          android:layout_height="match_parent"
+                          android:gravity="center"
+                          android:orientation="vertical">
+
+                          <TextView
+                              android:id="@+id/tvBadge"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="● STANDBY"
+                              android:textColor="#D4AF37"
+                              android:textSize="12sp"
+                              android:textStyle="bold"
+                              android:letterSpacing="0.1" />
+
+                          <TextView
+                              android:id="@+id/tvRtt"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:layout_marginVertical="4dp"
+                              android:text="-- ms"
+                              android:textColor="#FFFFFF"
+                              android:textSize="32sp"
+                              android:textStyle="bold" />
+
+                          <TextView
+                              android:id="@+id/tvTargetIp"
+                              android:layout_width="wrap_content"
+                              android:layout_height="wrap_content"
+                              android:text="8.8.8.8"
+                              android:textColor="#9CA3AF"
+                              android:textSize="12sp" />
+                      </LinearLayout>
+                  </FrameLayout>
               </FrameLayout>
-              <TextView
-                  android:id="@+id/tvLog"
+
+              <!-- 3단 미니 계기판 (전송 / 성공 / 평균) -->
+              <LinearLayout
                   android:layout_width="match_parent"
                   android:layout_height="wrap_content"
-                  android:gravity="center"
-                  android:layout_marginBottom="16dp"
-                  android:text="IP를 입력하고 아래 버튼을 눌러 시작하세요."
-                  android:textColor="#64748B"
-                  android:textSize="13sp" />
+                  android:orientation="horizontal"
+                  android:layout_marginBottom="12dp">
+
+                  <LinearLayout
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:background="@drawable/bg_gold_card"
+                      android:gravity="center"
+                      android:orientation="vertical"
+                      android:paddingVertical="8dp"
+                      android:layout_marginEnd="6dp">
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="전송 (TX)"
+                          android:textColor="#9A8445"
+                          android:textSize="11sp" />
+                      <TextView
+                          android:id="@+id/tvSent"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="0"
+                          android:textColor="#F5D061"
+                          android:textSize="15sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
+
+                  <LinearLayout
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:background="@drawable/bg_gold_card"
+                      android:gravity="center"
+                      android:orientation="vertical"
+                      android:paddingVertical="8dp"
+                      android:layout_marginHorizontal="3dp">
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="성공 (OK)"
+                          android:textColor="#9A8445"
+                          android:textSize="11sp" />
+                      <TextView
+                          android:id="@+id/tvOk"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="0"
+                          android:textColor="#00E676"
+                          android:textSize="15sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
+
+                  <LinearLayout
+                      android:layout_width="0dp"
+                      android:layout_height="wrap_content"
+                      android:layout_weight="1"
+                      android:background="@drawable/bg_gold_card"
+                      android:gravity="center"
+                      android:orientation="vertical"
+                      android:paddingVertical="8dp"
+                      android:layout_marginStart="6dp">
+                      <TextView
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="평균 (AVG)"
+                          android:textColor="#9A8445"
+                          android:textSize="11sp" />
+                      <TextView
+                          android:id="@+id/tvAvg"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="-- ms"
+                          android:textColor="#FFFFFF"
+                          android:textSize="15sp"
+                          android:textStyle="bold" />
+                  </LinearLayout>
+              </LinearLayout>
+
+              <!-- 실시간 한 줄씩 올라오는 로그 창 -->
+              <LinearLayout
+                  android:layout_width="match_parent"
+                  android:layout_height="0dp"
+                  android:layout_weight="1"
+                  android:orientation="vertical"
+                  android:background="@drawable/bg_gold_card"
+                  android:padding="10dp"
+                  android:layout_marginBottom="14dp">
+
+                  <LinearLayout
+                      android:layout_width="match_parent"
+                      android:layout_height="wrap_content"
+                      android:gravity="center_vertical"
+                      android:layout_marginBottom="6dp">
+
+                      <TextView
+                          android:layout_width="0dp"
+                          android:layout_height="wrap_content"
+                          android:layout_weight="1"
+                          android:text="LIVE PING LOG"
+                          android:textColor="#D4AF37"
+                          android:textSize="11sp"
+                          android:textStyle="bold"
+                          android:letterSpacing="0.1" />
+
+                      <TextView
+                          android:id="@+id/btnClearLog"
+                          android:layout_width="wrap_content"
+                          android:layout_height="wrap_content"
+                          android:text="지우기"
+                          android:textColor="#6B7280"
+                          android:textSize="11sp"
+                          android:paddingHorizontal="6dp" />
+                  </LinearLayout>
+
+                  <ScrollView
+                      android:id="@+id/logScrollView"
+                      android:layout_width="match_parent"
+                      android:layout_height="match_parent"
+                      android:scrollbars="vertical">
+
+                      <LinearLayout
+                          android:id="@+id/logContainer"
+                          android:layout_width="match_parent"
+                          android:layout_height="wrap_content"
+                          android:orientation="vertical" />
+                  </ScrollView>
+              </LinearLayout>
+
+              <!-- 하단 시작/중지 골드 버튼 -->
               <TextView
                   android:id="@+id/btnToggle"
                   android:layout_width="match_parent"
-                  android:layout_height="56dp"
+                  android:layout_height="54dp"
                   android:gravity="center"
-                  android:text="▶  테스트 시작"
-                  android:textColor="#FFFFFF"
+                  android:text="▶  MOS PING 시작"
+                  android:textColor="#F5D061"
                   android:textSize="16sp"
                   android:textStyle="bold"
-                  android:background="@drawable/bg_pill_button"
-                  android:layout_marginBottom="12dp" />
+                  android:background="@drawable/bg_gold_button" />
           </LinearLayout>
           EOF
 
           cat << 'EOF' > app/src/main/java/com/example/pingcore/MainActivity.kt
           package com.example.pingcore
 
+          import android.animation.ObjectAnimator
           import android.app.AlertDialog
           import android.content.Context
           import android.graphics.Color
+          import android.graphics.Typeface
           import android.graphics.drawable.GradientDrawable
           import android.os.Bundle
           import android.os.Handler
           import android.os.Looper
+          import android.view.View
           import android.widget.EditText
           import android.widget.LinearLayout
+          import android.widget.ScrollView
           import android.widget.TextView
           import androidx.appcompat.app.AppCompatActivity
           import java.io.BufferedReader
@@ -270,6 +523,9 @@ jobs:
           import java.net.InetAddress
           import java.net.InetSocketAddress
           import java.net.Socket
+          import java.text.SimpleDateFormat
+          import java.util.Date
+          import java.util.Locale
           import kotlin.concurrent.thread
 
           class MainActivity : AppCompatActivity() {
@@ -280,13 +536,23 @@ jobs:
               private lateinit var tvBadge: TextView
               private lateinit var tvRtt: TextView
               private lateinit var tvTargetIp: TextView
-              private lateinit var tvLog: TextView
+              private lateinit var tvSent: TextView
+              private lateinit var tvOk: TextView
+              private lateinit var tvAvg: TextView
+              private lateinit var btnClearLog: TextView
+              private lateinit var logScrollView: ScrollView
+              private lateinit var logContainer: LinearLayout
               private lateinit var btnToggle: TextView
 
               private val handler = Handler(Looper.getMainLooper())
               private var isRunning = false
-              private val prefsName = "PingCorePrefs"
+              private var sentCount = 0
+              private var okCount = 0
+              private var totalRtt = 0L
+
+              private val prefsName = "MosPingPrefs"
               private val historyKey = "history_ips"
+              private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -299,12 +565,19 @@ jobs:
                   tvBadge = findViewById(R.id.tvBadge)
                   tvRtt = findViewById(R.id.tvRtt)
                   tvTargetIp = findViewById(R.id.tvTargetIp)
-                  tvLog = findViewById(R.id.tvLog)
+                  tvSent = findViewById(R.id.tvSent)
+                  tvOk = findViewById(R.id.tvOk)
+                  tvAvg = findViewById(R.id.tvAvg)
+                  btnClearLog = findViewById(R.id.btnClearLog)
+                  logScrollView = findViewById(R.id.logScrollView)
+                  logContainer = findViewById(R.id.logContainer)
                   btnToggle = findViewById(R.id.btnToggle)
 
-                  updateRingStyle("#111827", "#334155")
+                  updateRingStyle("#111319", "#7A6228")
+                  addLogLine("MOS PING 준비 완료. 시작 버튼을 눌러주세요.", "#9A8445")
 
                   btnClear.setOnClickListener { etIp.setText("") }
+                  btnClearLog.setOnClickListener { logContainer.removeAllViews() }
                   btnToggle.setOnClickListener { togglePing() }
                   neonRing.setOnClickListener { togglePing() }
                   btnHistory.setOnClickListener { showHistoryDialog() }
@@ -313,16 +586,24 @@ jobs:
               private fun togglePing() {
                   val ip = etIp.text.toString().trim()
                   if (ip.isEmpty()) {
-                      tvLog.text = "IP 주소를 입력해 주세요."
+                      addLogLine("IP 주소를 먼저 입력해 주세요.", "#F5D061")
                       return
                   }
                   if (isRunning) {
                       stopPing()
                   } else {
                       isRunning = true
+                      sentCount = 0
+                      okCount = 0
+                      totalRtt = 0L
+                      updateStats()
+                      logContainer.removeAllViews()
+                      addLogLine("▶ $ip Ping 테스트 시작...", "#F5D061")
+
                       tvTargetIp.text = ip
                       btnToggle.text = "■  테스트 중지"
-                      updateButtonStyle("#2D1622", "#FF3B5C")
+                      btnToggle.setTextColor(Color.parseColor("#FF5252"))
+                      updateButtonStyle("#240D12", "#FF3B5C")
                       saveHistory(ip)
                       startPingLoop(ip)
                   }
@@ -330,14 +611,13 @@ jobs:
 
               private fun stopPing() {
                   isRunning = false
-                  btnToggle.text = "▶  테스트 시작"
-                  updateButtonStyle("#1F2940", "#3B4D75")
-                  updateRingStyle("#111827", "#334155")
-                  tvBadge.text = "● 정지됨"
-                  tvBadge.setTextColor(Color.parseColor("#94A3B8"))
-                  tvRtt.text = "-- ms"
-                  tvLog.text = "테스트가 중지되었습니다."
-                  tvLog.setTextColor(Color.parseColor("#64748B"))
+                  btnToggle.text = "▶  MOS PING 시작"
+                  btnToggle.setTextColor(Color.parseColor("#F5D061"))
+                  updateButtonStyle("#17140C", "#D4AF37")
+                  updateRingStyle("#111319", "#7A6228")
+                  tvBadge.text = "● STOPPED"
+                  tvBadge.setTextColor(Color.parseColor("#D4AF37"))
+                  addLogLine("■ 테스트 중지 (총 ${sentCount}회 중 ${okCount}회 성공)", "#9CA3AF")
               }
 
               private fun startPingLoop(ip: String) {
@@ -346,25 +626,57 @@ jobs:
                           val result = performHybridPing(ip)
                           handler.post {
                               if (!isRunning) return@post
+                              sentCount++
+                              val now = timeFormat.format(Date())
                               if (result != null) {
-                                  updateRingStyle("#09221B", "#00E676")
-                                  tvBadge.text = "● 정상"
+                                  okCount++
+                                  totalRtt += result.first
+                                  updateRingStyle("#072419", "#00E676")
+                                  pulseRing()
+                                  tvBadge.text = "● ONLINE"
                                   tvBadge.setTextColor(Color.parseColor("#00E676"))
                                   tvRtt.text = "${result.first} ms"
-                                  tvLog.text = "응답 성공 (${result.second}) - $ip"
-                                  tvLog.setTextColor(Color.parseColor("#00E676"))
+                                  addLogLine("[$now] #$sentCount  $ip  →  ${result.first}ms (${result.second})", "#00E676")
                               } else {
-                                  updateRingStyle("#2A0E17", "#FF3B5C")
-                                  tvBadge.text = "● 불량"
+                                  updateRingStyle("#2A0B12", "#FF3B5C")
+                                  tvBadge.text = "● TIMEOUT"
                                   tvBadge.setTextColor(Color.parseColor("#FF3B5C"))
                                   tvRtt.text = "FAIL"
-                                  tvLog.text = "응답 없음 (Timeout) - $ip"
-                                  tvLog.setTextColor(Color.parseColor("#FF3B5C"))
+                                  addLogLine("[$now] #$sentCount  $ip  →  응답 없음 (FAIL)", "#FF3B5C")
                               }
+                              updateStats()
                           }
                           try { Thread.sleep(1000) } catch (_: InterruptedException) { break }
                       }
                   }
+              }
+
+              private fun updateStats() {
+                  tvSent.text = sentCount.toString()
+                  tvOk.text = okCount.toString()
+                  tvAvg.text = if (okCount > 0) "${totalRtt / okCount} ms" else "-- ms"
+              }
+
+              private fun addLogLine(message: String, colorHex: String) {
+                  val tv = TextView(this).apply {
+                      text = message
+                      setTextColor(Color.parseColor(colorHex))
+                      textSize = 12.5f
+                      typeface = Typeface.MONOSPACE
+                      setPadding(4, 3, 4, 3)
+                  }
+                  logContainer.addView(tv)
+                  if (logContainer.childCount > 200) {
+                      logContainer.removeViewAt(0)
+                  }
+                  logScrollView.post {
+                      logScrollView.fullScroll(View.FOCUS_DOWN)
+                  }
+              }
+
+              private fun pulseRing() {
+                  ObjectAnimator.ofFloat(neonRing, "scaleX", 1.0f, 1.04f, 1.0f).setDuration(250).start()
+                  ObjectAnimator.ofFloat(neonRing, "scaleY", 1.0f, 1.04f, 1.0f).setDuration(250).start()
               }
 
               private fun performHybridPing(ip: String): Pair<Long, String>? {
@@ -409,7 +721,7 @@ jobs:
                   val drawable = GradientDrawable().apply {
                       shape = GradientDrawable.OVAL
                       setColor(Color.parseColor(fillHex))
-                      setStroke(8, Color.parseColor(strokeHex))
+                      setStroke(6, Color.parseColor(strokeHex))
                   }
                   neonRing.background = drawable
               }
@@ -419,7 +731,7 @@ jobs:
                       shape = GradientDrawable.RECTANGLE
                       cornerRadius = 80f
                       setColor(Color.parseColor(fillHex))
-                      setStroke(3, Color.parseColor(strokeHex))
+                      setStroke(4, Color.parseColor(strokeHex))
                   }
                   btnToggle.background = drawable
               }
@@ -462,5 +774,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PingCore-APK
+          name: MOS-Ping-APK
           path: app/build/outputs/apk/debug/app-debug.apk
